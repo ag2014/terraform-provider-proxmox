@@ -86,14 +86,64 @@ If you are using VS Code, feel free to copy `settings.json` from `.vscode/settin
 Prerequisites:
 
 - Docker (or Docker Desktop) installed on your machine
-- [VS Code Remote - Containers extension](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers)
+- [VS Code Dev Containers extension](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers)
 
 To launch the devcontainer:
 
 1. Open the project in VS Code.
-2. Run **Remote-Containers: Open Folder in Container** from the Command Palette.
+2. Run **Dev Containers: Reopen in Container** from the Command Palette.
+3. Wait for `postCreateCommand` and `postAttachCommand` to complete.
 
-See [Developing inside a Container](https://code.visualstudio.com/docs/devcontainers/containers) for more details.
+The container builds from [.devcontainer/Dockerfile](.devcontainer/Dockerfile) and is configured by
+[.devcontainer/devcontainer.json](.devcontainer/devcontainer.json).
+It provides Go, Terraform, OpenTofu, golangci-lint, GitHub CLI, Docker access and the recommended VS Code extensions.
+
+### Rebuilding after tool changes
+
+After changing the devcontainer configuration:
+
+1. Run **Dev Containers: Rebuild Container**.
+2. Run `.devcontainer/validate.sh`.
+3. Run `go version`, `golangci-lint version`, `terraform version` or `tofu version`.
+4. Run `make build`.
+
+Use **Dev Containers: Rebuild Container Without Cache** only when diagnosing a stale image or package installation.
+
+### Local provider overrides
+
+The attach script generates `~/.terraformrc` and, when OpenTofu is installed, `~/.tofurc`.
+Both configurations point the provider named `bpg/proxmox` at the Go binary directory:
+
+```hcl
+provider_installation {
+  dev_overrides {
+    "bpg/proxmox" = "/absolute/go/bin"
+  }
+  direct {}
+}
+```
+
+Build or rebuild the local provider before running Terraform or OpenTofu:
+
+```sh
+go install .
+tofu validate
+terraform validate
+```
+
+Provider overrides require explicit setup and are not normal registry installations.
+Do not add real credentials or generated override files to Git.
+
+### Troubleshooting
+
+- If Terraform does not use the local binary, rerun `.devcontainer/post-attach.sh` and verify `TF_CLI_CONFIG_FILE`.
+- If OpenTofu does not use the local binary, verify that `~/.tofurc` contains the same absolute Go binary directory.
+- If Docker commands fail, verify that `/var/run/docker.sock` is available on the host and in the container.
+- If SSH mounts fail, verify that `~/.ssh` exists on the host and is readable.
+- If golangci-lint differs from the Makefile version, rebuild the container or run `make lint`.
+- If the provider binary is missing, run `go install .` and confirm it exists in `$(go env GOPATH)/bin`.
+
+See [Developing inside a Container](https://code.visualstudio.com/docs/devcontainers/containers) for VS Code details.
 
 ## Testing
 
